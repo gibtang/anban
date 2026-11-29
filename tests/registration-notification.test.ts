@@ -2,7 +2,7 @@ import { describe, test, beforeEach, afterEach, expect, mock } from 'bun:test';
 
 // Mock the AWS SDK at the module boundary; SendEmailCommand passes its input through.
 let mockSendImpl = mock(async (_input: unknown) => ({ MessageId: 'ses-test-id' }));
-let mockClientCtor = mock(() => ({}));
+const mockClientCtor = mock(() => ({}));
 
 mock.module('@aws-sdk/client-sesv2', () => ({
   SESv2Client: mock(() => ({ send: (...args: unknown[]) => mockSendImpl(...args) })),
