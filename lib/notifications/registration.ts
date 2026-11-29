@@ -5,15 +5,35 @@
  * geoduck registration-notification-service).
  *
  * Env (all optional — unset providers are skipped):
- *   RESEND_API_KEY         Resend API key for the welcome email
- *   RESEND_FROM_EMAIL      From address (default: Anban <admin@a2z-soft.co>)
+ *   AWS_ACCESS_KEY_ID      AWS credentials for SES (welcome email)
+ *   AWS_SECRET_ACCESS_KEY  AWS credentials for SES (welcome email)
+ *   AWS_REGION             SES region (default: eu-north-1)
  *   TELEGRAM_BOT_TOKEN     Telegram bot token for the registration alert
  *   TELEGRAM_CHAT_ID       Telegram chat id receiving the alert
  */
 
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+
 export interface RegistrationNotification {
   email: string | null;
   userId: string;
+}
+
+const FROM_ADDRESS = 'Anban <admin@a2z-soft.co>';
+const REGION = process.env.AWS_REGION || 'eu-north-1';
+
+let _client: SESv2Client | null = null;
+function getClient(): SESv2Client | null {
+  const keyId = process.env.AWS_ACCESS_KEY_ID;
+  const secret = process.env.AWS_SECRET_ACCESS_KEY;
+  if (!keyId || !secret) return null;
+  if (!_client) {
+    _client = new SESv2Client({
+      region: REGION,
+      credentials: { accessKeyId: keyId, secretAccessKey: secret },
+    });
+  }
+  return _client;
 }
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.getanban.com';
@@ -45,25 +65,27 @@ export async function notifyNewRegistration(
 export async function sendWelcomeEmail(
   registration: RegistrationNotification,
 ): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_EMAIL || 'Anban <admin@a2z-soft.co>';
-  if (!apiKey || !registration.email) {
-    console.warn('[welcome-email] RESEND_API_KEY not set or user has no email; skipping send.');
+  const client = getClient();
+  if (!client || !registration.email) {
+    console.warn('[welcome-email] AWS credentials not set or user has no email; skipping send.');
     return false;
   }
 
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from,
-        to: registration.email,
-        subject: 'Welcome to Anban',
-        html: `
+    const response = await client.send(
+      new SendEmailCommand({
+        FromEmailAddress: FROM_ADDRESS,
+        Destination: { ToAddresses: [registration.email] },
+        Content: {
+          Simple: {
+            Subject: { Data: 'Welcome to Anban', Charset: 'UTF-8' },
+            Body: {
+              Text: {
+                Data: `Welcome to Anban!\n\nYour account is ready. Open ${APP_URL}/getting-started to get started.`,
+                Charset: 'UTF-8',
+              },
+              Html: {
+                Data: `
           <h2>Welcome to Anban</h2>
           <p>Your account is ready. Anban is a kanban board where humans and AI agents work on the same tickets.</p>
           <ul>
@@ -74,12 +96,17 @@ export async function sendWelcomeEmail(
           <p><a href="${APP_URL}/getting-started">Open Anban and get started →</a></p>
           <p style="color:#666;font-size:12px;">You received this email because a new Anban account was created for ${escapeHtml(registration.email)}.</p>
         `,
+                Charset: 'UTF-8',
+              },
+            },
+          },
+        },
       }),
-    });
-    if (!response.ok) {
-      console.error('[welcome-email] send failed:', response.status);
+    );
+    if (!response.MessageId) {
+      console.error('[welcome-email] send failed: no MessageId in response');
     }
-    return response.ok;
+    return Boolean(response.MessageId);
   } catch (error) {
     console.error('[welcome-email] send failed:', (error as Error).message);
     return false;
