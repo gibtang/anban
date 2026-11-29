@@ -1,9 +1,21 @@
 import { describe, test, beforeEach, afterEach, expect, mock } from 'bun:test';
-import {
+
+// Mock the AWS SDK at the module boundary; SendEmailCommand passes its input through.
+let mockSendImpl = mock(async (_input: unknown) => ({ MessageId: 'ses-test-id' }));
+const mockClientCtor = mock(() => ({}));
+
+mock.module('@aws-sdk/client-sesv2', () => ({
+  SESv2Client: mock(() => ({ send: (...args: unknown[]) => mockSendImpl(...args) })),
+  SendEmailCommand: mock((input: unknown) => input),
+}));
+
+// Dynamic import: bun's mock.module must be registered before this module loads,
+// so a static import would bind the unmocked SDK. Exercises the module-loading boundary.
+const {
   notifyNewRegistration,
   sendWelcomeEmail,
   sendTelegramRegistrationAlert,
-} from '../lib/notifications/registration';
+} = await import('../lib/notifications/registration');
 
 const registration = { email: 'newuser@example.com', userId: 'user-1' };
 
@@ -14,7 +26,13 @@ const fetchMock = mock(async (_input: RequestInfo | URL, _init?: RequestInit) =>
 let savedEnv: Record<string, string | undefined> = {};
 
 function setEnv(vars: Record<string, string>) {
-  for (const key of ['RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID']) {
+  for (const key of [
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'AWS_REGION',
+    'TELEGRAM_BOT_TOKEN',
+    'TELEGRAM_CHAT_ID',
+  ]) {
     savedEnv[key] = process.env[key];
     delete process.env[key];
   }
@@ -25,6 +43,8 @@ beforeEach(() => {
   savedEnv = {};
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockClear();
+  // Re-arm: mockClear() wipes implementations recorded on the send mock.
+  mockSendImpl = mock(async (_input: unknown) => ({ MessageId: 'ses-test-id' }));
 });
 
 afterEach(() => {
@@ -42,20 +62,22 @@ describe('registration notifications', () => {
     expect(emailed).toBe(false);
     expect(telegraphed).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockSendImpl).not.toHaveBeenCalled();
   });
 
-  test('sends welcome email via Resend with default from address', async () => {
-    setEnv({ RESEND_API_KEY: 're_test_key' });
+  test('sends welcome email via SES with default from address', async () => {
+    setEnv({ AWS_ACCESS_KEY_ID: 'AKIATEST', AWS_SECRET_ACCESS_KEY: 'secret' });
     const ok = await sendWelcomeEmail(registration);
     expect(ok).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.resend.com/emails');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer re_test_key');
-    const body = JSON.parse(init.body as string);
-    expect(body.from).toBe('Anban <admin@a2z-soft.co>');
-    expect(body.to).toBe('newuser@example.com');
-    expect(body.subject).toBe('Welcome to Anban');
+    expect(mockSendImpl).toHaveBeenCalledTimes(1);
+    const input = mockSendImpl.mock.calls[0][0] as {
+      FromEmailAddress: string;
+      Destination: { ToAddresses: string[] };
+      Content: { Simple: { Subject: { Data: string } } };
+    };
+    expect(input.FromEmailAddress).toBe('Anban <admin@a2z-soft.co>');
+    expect(input.Destination.ToAddresses).toEqual(['newuser@example.com']);
+    expect(input.Content.Simple.Subject.Data).toBe('Welcome to Anban');
   });
 
   test('sends telegram alert with configured chat', async () => {
@@ -70,7 +92,10 @@ describe('registration notifications', () => {
   });
 
   test('provider failures never throw out of notifyNewRegistration', async () => {
-    setEnv({ RESEND_API_KEY: 'k', TELEGRAM_BOT_TOKEN: 'b', TELEGRAM_CHAT_ID: '1' });
+    setEnv({ AWS_ACCESS_KEY_ID: 'k', AWS_SECRET_ACCESS_KEY: 's', TELEGRAM_BOT_TOKEN: 'b', TELEGRAM_CHAT_ID: '1' });
+    mockSendImpl = mock(async () => {
+      throw new Error('ThrottlingException');
+    });
     globalThis.fetch = (async () => {
       throw new Error('network down');
     }) as unknown as typeof fetch;
