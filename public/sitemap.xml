@@ -4,35 +4,42 @@
     <loc>https://www.getanban.com/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://www.getanban.com/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://www.getanban.com/getting-started</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://www.getanban.com/skill.md</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://www.getanban.com/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://www.getanban.com/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://www.getanban.com/delete-account</loc>
     <changefreq>monthly</changefreq>
     <priority>0.2</priority>
+    <lastmod>2026-12-24</lastmod>
   </url>
 </urlset>

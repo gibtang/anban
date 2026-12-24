@@ -5,5 +5,6 @@ Disallow: /boards/
 Disallow: /agents/
 Disallow: /settings/
 Disallow: /dashboard/
+Disallow: /mcp
 
 Sitemap: https://www.getanban.com/sitemap.xml
