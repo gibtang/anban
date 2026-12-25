@@ -6,6 +6,21 @@ import {
   clearReturnUrl,
 } from '../lib/auth/return-url';
 
+// The storage helpers guard on `window`, which bun test does not define, so
+// save/load/clear silently no-op and the round-trip tests see null. Stub a
+// minimal window with an in-memory sessionStorage to exercise the real
+// guard + storage paths.
+const store = new Map<string, string>();
+Object.assign(globalThis, {
+  window: {
+    sessionStorage: {
+      setItem: (key: string, value: string) => void store.set(key, value),
+      getItem: (key: string) => (store.has(key) ? store.get(key) : null),
+      removeItem: (key: string) => void store.delete(key),
+    },
+  },
+});
+
 describe('safeReturnUrl', () => {
   it('accepts relative paths', () => {
     expect(safeReturnUrl('/boards')).toBe('/boards');
