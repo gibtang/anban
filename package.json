@@ -21,6 +21,7 @@
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "deploy:hono:preview": "wrangler deploy --config wrangler.hono.jsonc",
     "test": "bun test",
     "lint": "eslint",
     "db:seed": "bun ./prisma/seed.ts"
@@ -32,6 +33,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "ai": "^6.0.202",
     "firebase": "^12.12.0",
+    "hono": "4.13.28",
     "jose": "^6.2.17",
     "mongodb": "^6.21.0",
     "next": "16.4.6",
