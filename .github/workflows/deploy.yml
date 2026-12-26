@@ -23,25 +23,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Test and validate Hono preview worker
+      - name: Build Hono production worker
+        run: npm run build:hono
+
+      - name: Test and validate Hono production worker
         run: |
           npm exec --yes --package=bun -- bun test tests/hono-worker.test.ts
-          npx wrangler deploy --dry-run --config wrangler.hono.jsonc
+          npx wrangler deploy --dry-run --config wrangler.jsonc
 
-      - name: Build and deploy worker
+      - name: Deploy Hono production worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy
+        run: npx wrangler deploy --config wrangler.jsonc
 
-      - name: Deploy Hono preview worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy:hono:preview
-
-      - name: Smoke-test Hono preview worker
+      - name: Smoke-test production worker
         run: |
-          curl --fail --silent --show-error https://anban-hono-preview.gibtang.workers.dev/api/github/stars |
+          curl --fail --silent --show-error https://getanban.com/api/github/stars |
             node -e 'let input = ""; process.stdin.on("data", chunk => input += chunk); process.stdin.on("end", () => { if (typeof JSON.parse(input).stars !== "number") process.exitCode = 1; });'
-          curl --fail --silent --show-error --location --output /dev/null https://anban-hono-preview.gibtang.workers.dev/
+          curl --fail --silent --show-error --location --output /dev/null https://getanban.com/
