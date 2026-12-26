@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import app from "../server/hono-worker";
 
-describe("Anban Hono preview worker", () => {
+describe("Anban Hono production worker", () => {
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
@@ -15,9 +15,8 @@ describe("Anban Hono preview worker", () => {
       return Response.json({ stargazers_count: 37 });
     }) as typeof fetch;
 
-    const next = { fetch: async () => new Response("Next sidecar") };
     const request = () =>
-      app.fetch(new Request("https://preview.example/api/github/stars"), { NEXT_APP: next });
+      app.fetch(new Request("https://getanban.com/api/github/stars"), {});
 
     const first = await request();
     expect(first.status).toBe(200);
@@ -28,22 +27,30 @@ describe("Anban Hono preview worker", () => {
     expect(githubCalls).toBe(1);
   });
 
-  it("delegates all other routes to the existing OpenNext Worker", async () => {
-    let forwardedUrl = "";
+  it("redirects unknown non-public routes to login without any OpenNext proxy", async () => {
+    // Baseline contract (verified against the OpenNext worker before
+    // cutover): middleware treats any non-public path as protected and
+    // 307s to /login with the original path preserved in ?next=.
+    let proxyCalls = 0;
     const next = {
-      fetch: async (request: Request) => {
-        forwardedUrl = request.url;
+      fetch: async () => {
+        proxyCalls += 1;
         return new Response("Next sidecar", { status: 202 });
       },
     };
 
     const response = await app.fetch(
-      new Request("https://preview.example/dashboard?view=mine"),
-      { NEXT_APP: next },
+      new Request("https://www.getanban.com/definitely-not-a-route?view=mine"),
+      // The migrated worker accepts the same env shape but must never
+      // delegate to an OpenNext worker.
+      { NEXT_APP: next } as Record<string, unknown>,
     );
 
-    expect(response.status).toBe(202);
-    expect(await response.text()).toBe("Next sidecar");
-    expect(forwardedUrl).toBe("https://preview.example/dashboard?view=mine");
+    expect(proxyCalls).toBe(0);
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "/login?next=%2Fdefinitely-not-a-route%3Fview%3Dmine",
+    );
+    expect(await response.text()).not.toBe("Next sidecar");
   });
 });

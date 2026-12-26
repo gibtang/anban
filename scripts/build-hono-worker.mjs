@@ -27,7 +27,10 @@ await build({
   platform: "node",
   format: "esm",
   target: "es2022",
-  conditions: ["worker", "browser"],
+  conditions: ["worker", "browser", "module"],
+  // workerd has no MessageChannel global and react-dom's development server
+  // build requires it in its scheduler; the production build does not.
+  define: { "process.env.NODE_ENV": '"production"' },
   alias: { "@": root, ...aliases },
   external: ["node:async_hooks"],
   loader: { ".css": "empty" },
