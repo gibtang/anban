@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { afterEach, beforeEach, describe, it, expect } from 'bun:test';
 import {
   safeReturnUrl,
   saveReturnUrl,
@@ -39,6 +39,27 @@ describe('safeReturnUrl', () => {
 });
 
 describe('return-url sessionStorage round trip', () => {
+  const originalWindow = (globalThis as typeof globalThis & { window?: Window }).window;
+  const values = new Map<string, string>();
+
+  beforeEach(() => {
+    values.clear();
+    (globalThis as typeof globalThis & { window?: Window }).window = {
+      sessionStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => { values.set(key, value); },
+        removeItem: (key: string) => { values.delete(key); },
+        clear: () => values.clear(),
+        key: (index: number) => [...values.keys()][index] ?? null,
+        get length() { return values.size; },
+      },
+    } as unknown as Window;
+  });
+
+  afterEach(() => {
+    if (originalWindow === undefined) delete (globalThis as typeof globalThis & { window?: Window }).window;
+    else (globalThis as typeof globalThis & { window?: Window }).window = originalWindow;
+  });
   it('saves, loads, and clears a validated URL', () => {
     saveReturnUrl('/board/6a11c42e?card=6a89210d');
     expect(loadReturnUrl()).toBe('/board/6a11c42e?card=6a89210d');
