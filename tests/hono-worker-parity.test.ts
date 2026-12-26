@@ -45,7 +45,9 @@ describe('Hono baseline route parity', () => {
     it(`preserves the guest redirect for ${path}`, async () => {
       const response = await request(path);
       expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(`https://example.test/login?next=${encodeURIComponent(path)}`);
+      // Baseline OpenNext emits relative same-origin Location headers
+      // (probed on prod before cutover): /login?next=<path>.
+      expect(response.headers.get('location')).toBe(`/login?next=${encodeURIComponent(path)}`);
     });
   }
 
