@@ -44,15 +44,17 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@cloudflare/unenv-preset": "^2.16.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.25.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "esbuild": "^0.25.0",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "unenv": "^2.0.0-rc.24",
     "wrangler": "^4.162.0"
   }
 }

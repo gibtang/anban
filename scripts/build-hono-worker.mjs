@@ -1,4 +1,32 @@
 import { build } from "esbuild";
+import { defineEnv } from "unenv";
+import { cloudflare } from "@cloudflare/unenv-preset";
+
+// The MongoDB driver's CommonJS graph needs the same Node-compat layer the
+// OpenNext worker provided: unenv aliases what workerd lacks (fs, http,
+// child_process, …) to polyfill modules, and the runtime-provided builtins
+// stay external for workerd's nodejs_compat to resolve. The banner require
+// maps those externals so the driver's lazy require() calls (which esbuild
+// cannot rewrite to static imports) resolve at runtime instead of throwing.
+const { env: unenvEnv } = defineEnv({ presets: [cloudflare] });
+
+const NATIVE_NODE_MODULES = [
+  "assert", "async_hooks", "buffer", "crypto", "diagnostics_channel", "dns",
+  "events", "https", "module", "net", "os", "path", "perf_hooks", "process",
+  "punycode", "querystring", "readline", "stream", "string_decoder", "timers",
+  "timers/promises", "tls", "url", "util", "v8", "zlib"
+];
+const requireShim = [
+  ...NATIVE_NODE_MODULES.map((name) => `import * as __mod_${name.replace(/[^a-z0-9]/g, "_")} from "node:${name}";`),
+  `const __nodeModules = {`,
+  ...NATIVE_NODE_MODULES.map((name) => `  "node:${name}": __mod_${name.replace(/[^a-z0-9]/g, "_")},`),
+  `};`,
+  `const require = (id) => {`,
+  `  const mod = __nodeModules[id] ?? __nodeModules["node:" + id];`,
+  `  if (!mod) throw new Error('Dynamic require of "' + id + '" is not supported');`,
+  `  return mod.default ?? mod;`,
+  `};`
+].join("\n");
 import postcss from "postcss";
 import tailwindcss from "@tailwindcss/postcss";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -31,8 +59,9 @@ await build({
   // workerd has no MessageChannel global and react-dom's development server
   // build requires it in its scheduler; the production build does not.
   define: { "process.env.NODE_ENV": '"production"' },
-  alias: { "@": root, ...aliases },
+  alias: { "@": root, ...aliases, ...unenvEnv.alias },
   external: ["node:async_hooks"],
+  banner: { js: requireShim },
   loader: { ".css": "empty" },
   plugins: [{
     name: "ignore-css-imports-in-worker",
