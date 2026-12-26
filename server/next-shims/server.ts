@@ -41,6 +41,16 @@ function parseCookies(header: string | null): Array<{ name: string; value: strin
     .filter((c): c is { name: string; value: string } => c !== null);
 }
 
+// Origin of the request currently being served, set by the worker so
+// NextResponse.redirect can emit baseline-matching relative Location
+// headers for same-origin redirects. Null outside a request (tests that
+// call proxy() directly keep absolute cross-host redirect URLs).
+let currentRequestOrigin: string | null = null;
+
+export function setRedirectOrigin(origin: string | null): void {
+  currentRequestOrigin = origin;
+}
+
 export class NextRequest extends Request {
   #url: URL;
   constructor(input: RequestInfo | URL, init?: RequestInit) {
@@ -104,7 +114,21 @@ export class NextResponse extends Response {
   static redirect(url: string | URL, statusOrInit: number | ResponseInit = 307): NextResponse {
     const status = typeof statusOrInit === "number" ? statusOrInit : (statusOrInit.status ?? 307);
     const headers = new Headers(typeof statusOrInit === "number" ? undefined : statusOrInit.headers);
-    headers.set("location", String(url));
+    // Baseline (Next on Node) emits relative Location headers for
+    // same-origin redirects and absolute ones for cross-host (e.g. the
+    // apex → www canonical redirect). Collapse only when the redirect
+    // target lives on the origin of the request being served.
+    const raw = String(url);
+    let location = raw;
+    try {
+      const parsed = new URL(raw);
+      if (currentRequestOrigin !== null && parsed.origin === currentRequestOrigin) {
+        location = parsed.pathname + parsed.search + parsed.hash;
+      }
+    } catch {
+      location = raw;
+    }
+    headers.set("location", location);
     return new NextResponse(null, { status, headers });
   }
 

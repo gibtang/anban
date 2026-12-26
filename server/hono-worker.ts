@@ -1,3 +1,5 @@
+import "./messagechannel-polyfill";
+import { NextResponse, setRedirectOrigin } from "./next-shims/server";
 import { Hono } from "hono";
 import { createElement, type ReactNode } from "react";
 import { renderDocument, resolveHead } from "./document";
@@ -43,10 +45,12 @@ app.all("*", async (c) => {
   const original = c.req.raw;
   const url = new URL(original.url);
   const requestContext = createRequestContext(original.headers, url);
-  return runWithRequestContext(requestContext, async () => {
-    try {
-      let pathname = url.pathname;
-      if (pathname.startsWith("/api/")) {
+  setRedirectOrigin(url.origin);
+  try {
+    return await runWithRequestContext(requestContext, async () => {
+      try {
+        const pathname = url.pathname;
+        if (pathname.startsWith("/api/")) {
         const found = findRoute(apiModules as unknown as RegisteredRoute[], pathname);
         if (!found) return c.notFound();
         const handler = found.route.module[original.method] as unknown as ((request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response> | Response) | undefined;
@@ -56,19 +60,19 @@ app.all("*", async (c) => {
         return runDeferred(response, requestContext.deferFns);
       }
 
-      const middlewareResponse = proxy(new NextRequest(original) as unknown as Parameters<typeof proxy>[0]);
-      const rewrite = middlewareResponse.headers.get("x-middleware-rewrite");
-      if (rewrite) {
-        const rewritten = new URL(rewrite, url);
-        const found = findRoute(apiModules as unknown as RegisteredRoute[], rewritten.pathname);
-        if (!found) return c.notFound();
-        requestContext.params = found.params;
-        const handler = found.route.module[original.method] as unknown as ((request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response> | Response) | undefined;
-        if (!handler) return c.text("Method Not Allowed", 405);
-        const rewrittenRequest = new NextRequest(new Request(rewritten, original));
-        return runDeferred(await handler(rewrittenRequest, { params: Promise.resolve(found.params) }), requestContext.deferFns);
-      }
-      if (middlewareResponse.status !== 200 || middlewareResponse.headers.has("location")) return middlewareResponse;
+        const middlewareResponse = proxy(new NextRequest(original) as unknown as Parameters<typeof proxy>[0]);
+        const rewrite = middlewareResponse.headers.get("x-middleware-rewrite");
+        if (rewrite) {
+          const rewritten = new URL(rewrite, url);
+          const found = findRoute(apiModules as unknown as RegisteredRoute[], rewritten.pathname);
+          if (!found) return c.notFound();
+          requestContext.params = found.params;
+          const handler = found.route.module[original.method] as unknown as ((request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response> | Response) | undefined;
+          if (!handler) return c.text("Method Not Allowed", 405);
+          const rewrittenRequest = new NextRequest(new Request(rewritten, original));
+          return runDeferred(await handler(rewrittenRequest, { params: Promise.resolve(found.params) }), requestContext.deferFns);
+        }
+        if (middlewareResponse.status !== 200 || middlewareResponse.headers.has("location")) return middlewareResponse;
 
       const routeHandler = findRoute(apiModules as unknown as RegisteredRoute[], pathname);
       if (routeHandler) {
@@ -96,19 +100,22 @@ app.all("*", async (c) => {
         const Layout = layout.module.default as (props: { children: ReactNode; params?: Promise<Record<string, string>> }) => ReactNode;
         pageTree = createElement(Layout, { children: pageTree, ...pageProps });
       }
-      const metadata = module.metadata as Parameters<typeof resolveHead>[0];
-      const html = await renderDocument(resolveHead(metadata), pageTree as never, { entry: "client-entry", props: { params: found.params } });
-      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
-    } catch (error) {
-      if (isNextRedirectError(error)) {
-        const location = typeof error === "object" && error !== null && "url" in error ? String(error.url) : "/";
-        return Response.redirect(new URL(location, url), 307);
+        const metadata = module.metadata as Parameters<typeof resolveHead>[0];
+        const html = await renderDocument(resolveHead(metadata), pageTree as never, { entry: "client-entry", props: { params: found.params } });
+        return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+      } catch (error) {
+        if (isNextRedirectError(error)) {
+          const location = typeof error === "object" && error !== null && "url" in error ? String(error.url) : "/";
+          return NextResponse.redirect(new URL(location, url), 307);
+        }
+        if (isNextNotFoundError(error)) return new Response("Not Found", { status: 404 });
+        console.error("Hono worker request failed", error);
+        return new Response("Internal Server Error", { status: 500 });
       }
-      if (isNextNotFoundError(error)) return new Response("Not Found", { status: 404 });
-      console.error("Hono worker request failed", error);
-      return new Response("Internal Server Error", { status: 500 });
-    }
-  });
+    });
+  } finally {
+    setRedirectOrigin(null);
+  }
 });
 
 function runDeferred(response: Response, deferred: Array<() => unknown>): Response {
