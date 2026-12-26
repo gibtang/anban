@@ -66,6 +66,30 @@ export default function RootLayout({
       className={`${instrumentSans.variable} ${instrumentSerif.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                name: "Anban",
+                url: "https://www.getanban.com",
+                description:
+                  "The first open source kanban board where humans and AI agents collaborate as first-class citizens.",
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "WebApplication",
+                name: "Anban",
+                url: "https://www.getanban.com",
+                applicationCategory: "BusinessApplication",
+                operatingSystem: "Web",
+                offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+              },
+            ]),
+          }}
+        />
         <ErrorBoundary>
           <AuthProvider>
             <ToastProvider>{children}</ToastProvider>

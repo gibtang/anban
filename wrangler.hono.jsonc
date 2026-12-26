@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anban-hono-preview",
+  "main": "server/hono-worker.ts",
+  "compatibility_date": "2025-05-05",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "workers_dev": true,
+  "services": [
+    {
+      "binding": "NEXT_APP",
+      "service": "anban"
+    }
+  ]
+}

@@ -35,6 +35,15 @@ export function isPublicRoute(pathname: string) {
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
+  // Canonical host is www.getanban.com; send apex traffic there permanently.
+  const host = request.headers.get("host")?.split(":")[0].toLowerCase();
+  if (host === "getanban.com") {
+    const url = request.nextUrl.clone();
+    url.hostname = "www.getanban.com";
+    url.port = "";
+    return NextResponse.redirect(url, 308);
+  }
+
   // Always allow static file requests (public/ assets like logo.png, og-image.png, etc.)
   if (/\.(png|svg|jpg|jpeg|gif|webp|ico|xml|json|txt|webmanifest)$/i.test(pathname)) {
     return NextResponse.next();

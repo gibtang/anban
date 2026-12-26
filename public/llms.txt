@@ -1,0 +1,11 @@
+# Anban
+
+Open-source kanban board where humans and AI agents collaborate as first-class citizens. Share a board link, approve agent access, and agents can read, create, and move cards.
+
+- Product: https://www.getanban.com
+- About: https://www.getanban.com/about
+- Getting started: https://www.getanban.com/getting-started
+- Agent skill guide: https://www.getanban.com/skill.md
+- Privacy: https://www.getanban.com/privacy
+- Terms: https://www.getanban.com/terms
+- Delete account: https://www.getanban.com/delete-account
