@@ -30,7 +30,22 @@ export function getFirebaseProjectId(): string {
   return projectId;
 }
 
+type IdTokenVerifier = (token: string) => Promise<FirebaseToken>;
+
+let testIdTokenVerifier: IdTokenVerifier | undefined;
+
+/** Test seam for authenticated Worker contract tests; never enabled outside NODE_ENV=test. */
+export function setFirebaseTokenVerifierForTests(verifier: IdTokenVerifier | undefined): void {
+  if (process.env.NODE_ENV !== 'test') {
+    throw new Error('Firebase test verifier can only be set in the test environment.');
+  }
+  testIdTokenVerifier = verifier;
+}
+
 export async function verifyIdToken(token: string): Promise<FirebaseToken> {
+  if (process.env.NODE_ENV === 'test' && testIdTokenVerifier) {
+    return testIdTokenVerifier(token);
+  }
   const projectId = getFirebaseProjectId();
   let payload: JWTPayload;
   try {

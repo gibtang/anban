@@ -1,14 +1,15 @@
 # Cloudflare Workers deployment
 
-Anban runs on Cloudflare Workers via `@opennextjs/cloudflare`. Data layer is the
-raw MongoDB driver (`lib/db/mongo.ts`) — Prisma cannot run on Workers (query
-engine needs Node; no MongoDB driver adapter exists; Prisma Accelerate
-retired 2026-12-01).
+Anban runs on Cloudflare Workers with a Hono request dispatcher. The worker
+renders the existing React pages with a streaming server-render pipeline and
+serves the browser hydration bundle from Worker assets. The raw MongoDB driver
+(`lib/db/mongo.ts`) runs under `nodejs_compat`.
 
 ## Deploy
 
 ```
-npm run deploy        # opennextjs-cloudflare build + deploy (needs CLOUDFLARE_API_TOKEN)
+npm run build         # build the Hono worker, hydration bundle, and static assets
+npm run deploy        # build and deploy with Wrangler (needs CLOUDFLARE_API_TOKEN)
 npm run preview       # build + local workerd preview on :8787
 ```
 
