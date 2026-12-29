@@ -1,29 +1,17 @@
 {
   "name": "anban",
-  "version": "0.1.0",
-  "description": "Kanban board app with AI agent integration — share boards with AI agents via a simple link",
-  "author": "A2Z Soft <admin@a2z-soft.com>",
-  "license": "AGPL-3.0-only",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/gibtang/anban"
-  },
-  "keywords": [
-    "kanban",
-    "ai",
-    "agents",
-    "board",
-    "project-management"
-  ],
+  "version": "1.0.0",
+  "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "deploy:hono:preview": "wrangler deploy --config wrangler.hono.jsonc",
+    "build:hono": "node scripts/build-hono-worker.mjs",
+    "preview": "wrangler dev",
+    "deploy": "node scripts/build-hono-worker.mjs && wrangler deploy",
     "test": "bun test",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "db:seed": "bun ./prisma/seed.ts"
   },
   "dependencies": {
@@ -43,15 +31,17 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "^1.20.17",
+    "@cloudflare/unenv-preset": "^2.16.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.25.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "vite": "^7.3.0",
     "wrangler": "^4.162.0"
   }
 }
